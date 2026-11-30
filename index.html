@@ -9023,7 +9023,7 @@ async function backupPilotCollect(reason='manual'){
   const local={};[FORMATION_IMPORT_KEY,PARTS_PRICE_QUOTE_STORAGE_KEY,MACRO_LOCAL_KEY].forEach(key=>{try{const value=localStorage.getItem(key);if(value!==null)local[key]=value;}catch(_){}});
   const createdAt=new Date().toISOString(),createdBy=loggedUser?.ref?.name||loggedUser?.ref?.email||'Usuário mestre';
   const attachmentReferences=(cloud.commercialBudgets?.items||[]).reduce((total,item)=>total+(Array.isArray(item?.requestAttachments)?item.requestAttachments.length:0)+(Array.isArray(item?.proposalAttachments)?item.proposalAttachments.length:0),0);
-  return {format:BACKUP_PILOT_FORMAT,schemaVersion:BACKUP_PILOT_SCHEMA,applicationRevision:'rev671',reason,createdAt,createdBy,manifest:{receipts:Object.keys(cloud.receipts?.items||{}).length,cloudDocuments:Object.values(cloud).filter(value=>value&&typeof value==='object').length,budgets:Array.isArray(cloud.commercialBudgets?.items)?cloud.commercialBudgets.items.length:0,purchaseMultilevelRecords:cloud.purchaseMultilevel.records.length,engineeringDrawingLots:cloud.engineeringDrawings.records.length,salesTravelCalendarEntries:backupPilotCountSalesTravelEntries(cloud.salesTravelCalendars||cloud.database),commercialCalendars:Object.keys(cloud.salesTravelCalendars?.sellers||{}).length,customCommercialCompanies:(cloud.salesTravelCalendars?.customCompanies||[]).length,companyStatuses:Object.keys(cloud.salesTravelCalendars?.companyStatuses||{}).length,preventiveMaintenanceBaseline:cloud.controladoria?.baselineDate||'2026-10-05',costStructures:costStructures.length,attachmentReferences,localEntries:Object.keys(local).length,excluded:['Cache regenerável da integração MaxiProd','Preferências visuais locais do navegador','Tokens e vínculos push dos celulares','Arquivos Excel originais das listas multinível','Planilhas originais das listas de desenhos','Planilha original RG 023','Arquivos físicos de anexos já armazenados nas pastas corporativas']},cloud,costStructures,local};
+  return {format:BACKUP_PILOT_FORMAT,schemaVersion:BACKUP_PILOT_SCHEMA,applicationRevision:'rev673',reason,createdAt,createdBy,manifest:{receipts:Object.keys(cloud.receipts?.items||{}).length,cloudDocuments:Object.values(cloud).filter(value=>value&&typeof value==='object').length,budgets:Array.isArray(cloud.commercialBudgets?.items)?cloud.commercialBudgets.items.length:0,purchaseMultilevelRecords:cloud.purchaseMultilevel.records.length,engineeringDrawingLots:cloud.engineeringDrawings.records.length,salesTravelCalendarEntries:backupPilotCountSalesTravelEntries(cloud.salesTravelCalendars||cloud.database),commercialCalendars:Object.keys(cloud.salesTravelCalendars?.sellers||{}).length,customCommercialCompanies:(cloud.salesTravelCalendars?.customCompanies||[]).length,companyStatuses:Object.keys(cloud.salesTravelCalendars?.companyStatuses||{}).length,preventiveMaintenanceBaseline:cloud.controladoria?.baselineDate||'2026-10-05',costStructures:costStructures.length,attachmentReferences,localEntries:Object.keys(local).length,excluded:['Cache regenerável da integração MaxiProd','Preferências visuais locais do navegador','Tokens e vínculos push dos celulares','Arquivos Excel originais das listas multinível','Planilhas originais das listas de desenhos','Planilha original RG 023','Arquivos físicos de anexos já armazenados nas pastas corporativas']},cloud,costStructures,local};
 }
 async function exportSystemBackupPilot(){if(!isMaster(loggedUser)){showToast('Somente usuários mestres podem gerar backups.','err');return;}backupPilotBusy(true);try{const payload=await backupPilotCollect('manual');backupPilotValidate(payload,true);const bytes=backupPilotDownload(payload);backupPilotStatus(`Backup completo validado · ${(bytes/1024/1024).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})} MB · ${payload.manifest.budgets} orçamento(s) · ${payload.manifest.purchaseMultilevelRecords} lista(s) · ${payload.manifest.engineeringDrawingLots} lote(s) de desenhos · ${payload.manifest.receipts} recibo(s).`,'ok');showToast('Backup completo e validado baixado. Guarde o arquivo em local seguro.');}catch(error){console.error('Exportação do backup:',error);backupPilotStatus(`Falha ao gerar backup: ${error?.message||'erro desconhecido'}. Nenhum arquivo parcial foi baixado.`,'error');showToast('Não foi possível gerar o backup completo.','err');}finally{backupPilotBusy(false);}}
 function backupPilotValidate(payload,requireComplete=false){if(!payload||payload.format!==BACKUP_PILOT_FORMAT)throw new Error('Este arquivo não é um backup válido do CARTAMAC.');if(Number(payload.schemaVersion)!==BACKUP_PILOT_SCHEMA)throw new Error(`Versão de backup incompatível: ${payload.schemaVersion||'não informada'}.`);if(!payload.cloud||typeof payload.cloud!=='object')throw new Error('O backup não contém os módulos centrais.');if(payload.cloud.database&&(!Array.isArray(payload.cloud.database.admins)||payload.cloud.database.admins.length===0))throw new Error('Restauração bloqueada: o banco do backup não contém administradores.');const moduleKeys=['database','schedule','costsShared','commercialBudgets','notifications','purchaseMultilevel','engineeringDrawings','controladoria','salesTravelCalendars','receipts','commissionLedger','standardPages'],available=moduleKeys.filter(key=>payload.cloud[key]&&typeof payload.cloud[key]==='object');if(!available.length)throw new Error('Nenhum módulo restaurável foi encontrado.');if(requireComplete){const essential=['database','schedule','commercialBudgets','purchaseMultilevel','engineeringDrawings','controladoria','salesTravelCalendars'],missing=essential.filter(key=>!available.includes(key));if(missing.length)throw new Error(`Backup parcial bloqueado. Módulos essenciais ausentes: ${missing.join(', ')}.`);if(!Array.isArray(payload.cloud.commercialBudgets.items))throw new Error('A lista completa de orçamentos não foi confirmada.');if(!Array.isArray(payload.cloud.purchaseMultilevel.records))throw new Error('As listas multinível não foram confirmadas.');if(!Array.isArray(payload.cloud.engineeringDrawings.records))throw new Error('Os desenhos liberados não foram confirmados.');if(!payload.cloud.receipts||!payload.cloud.receipts.items||typeof payload.cloud.receipts.items!=='object'||Array.isArray(payload.cloud.receipts.items))throw new Error('Os recibos não foram confirmados no backup.');}return available;}
@@ -10675,7 +10675,7 @@ async function eqpReadDocx(file) {
       source: file.name, blocks: [], updatedAt: new Date().toISOString() };
     models.push(current);
   };
-  for (const { node, text: rawText, heading } of nodes) {
+  for (const [wordNodeIndex, { node, text: rawText, heading }] of nodes.entries()) {
     if (mainHeadingMode) {
       if (heading === 1 && rawText) {
         if (/^(?:\d+[.\s-]*)?(?:EXCLUS[ÕO]ES|PROPOSTA\s+COMERCIAL)\b/i.test(rawText)) break;
@@ -10727,7 +10727,8 @@ async function eqpReadDocx(file) {
       const originalSrc=`data:${mime};base64,${await entry.async('base64')}`;
       const croppedSrc=await eqpWordImageCropRev659(originalSrc,image,mime);
       current.blocks.push({ kind: 'image', src: croppedSrc,
-        name: `Imagem técnica ${current.blocks.filter(block => block.kind === 'image').length + 1}`, ...eqpWordImageSizeRev658(image) });
+        name: `Imagem técnica ${current.blocks.filter(block => block.kind === 'image').length + 1}`, ...eqpWordImageSizeRev658(image),
+        wordImageGroup:eqpWordImageGroupRev672(image,node,wordNodeIndex,w) });
     }
   }
   if (!models.length) throw Error('Não encontrei títulos de equipamentos na seção técnica do Word.');
@@ -10813,7 +10814,7 @@ let eqpSaving=false;
 function eqpOpenLocal(){return new Promise((resolve,reject)=>{const request=indexedDB.open(EQP_LOCAL_DB,1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('models'))request.result.createObjectStore('models',{keyPath:'id'});};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||Error('Não foi possível abrir o armazenamento do navegador.'));});}
 async function eqpLocalAction(mode,value){const database=await eqpOpenLocal();return new Promise((resolve,reject)=>{const transaction=database.transaction('models',mode==='all'?'readonly':'readwrite'),store=transaction.objectStore('models');let request;if(mode==='all')request=store.getAll();else if(mode==='put')request=store.put(value);else request=store.delete(value);request.onerror=()=>reject(request.error||Error('Falha ao gravar no navegador.'));transaction.oncomplete=()=>{database.close();resolve(request.result);};transaction.onerror=()=>{database.close();reject(transaction.error||Error('Falha no armazenamento local.'));};});}
 async function eqpLoad(){if(eqpLoading)return;eqpLoading=true;eqpStatus('Carregando biblioteca deste navegador…');try{eqpModels=(await eqpLocalAction('all')).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));eqpCaptureForm();eqpRender();eqpStatus(`${eqpModels.length} equipamento(s) salvo(s) neste navegador.`);}catch(error){console.error(error);eqpStatus(`Não foi possível abrir a biblioteca local: ${error.message}`,true);}finally{eqpLoading=false;}}
-async function eqpSave(){if(eqpSaving)return;if(!eqpDraft?.length)return eqpStatus('Importe um Word ou PDF antes de salvar.',true);eqpSaving=true;const button=document.querySelector('#eqp-review .btn-gold');if(button)button.disabled=true;eqpStatus('Salvando equipamentos neste navegador…');const saved=[];try{for(const model of eqpDraft){if(!String(model.title||'').trim())throw Error('Informe o nome de todos os equipamentos.');const record={id:model.id||eqpNewId(),cloudRevision:model.cloudRevision,title:model.title.trim(),source:model.source||'',format:model.format||'DOCX',blocks:model.blocks.map(block=>block.kind==='html'?{kind:'html',html:eqpCleanHtml(block.html)}:{kind:'image',src:block.src,assetPath:block.assetPath,name:block.name||'Imagem técnica',widthMm:block.widthMm,heightMm:block.heightMm}),updatedAt:new Date().toISOString(),storage:'local'};await eqpLocalAction('put',record);saved.push(record);}for(const record of saved){const position=eqpModels.findIndex(x=>x.id===record.id);if(position<0)eqpModels.push(record);else eqpModels[position]=record;eqpSelected.add(record.id);}eqpDraft=null;eqpCaptureForm();eqpRender();eqpStatus(`${saved.length} equipamento(s) salvo(s) e selecionado(s) neste navegador.`);}catch(error){console.error(error);eqpStatus(`Não foi possível salvar: ${error.message}. A importação continua aberta.`,true);}finally{eqpSaving=false;const current=document.querySelector('#eqp-review .btn-gold');if(current)current.disabled=false;}}
+async function eqpSave(){if(eqpSaving)return;if(!eqpDraft?.length)return eqpStatus('Importe um Word ou PDF antes de salvar.',true);eqpSaving=true;const button=document.querySelector('#eqp-review .btn-gold');if(button)button.disabled=true;eqpStatus('Salvando equipamentos neste navegador…');const saved=[];try{for(const model of eqpDraft){if(!String(model.title||'').trim())throw Error('Informe o nome de todos os equipamentos.');const record={id:model.id||eqpNewId(),cloudRevision:model.cloudRevision,title:model.title.trim(),source:model.source||'',format:model.format||'DOCX',blocks:model.blocks.map(block=>block.kind==='html'?{kind:'html',html:eqpCleanHtml(block.html)}:{kind:'image',src:block.src,assetPath:block.assetPath,name:block.name||'Imagem técnica',widthMm:block.widthMm,heightMm:block.heightMm,wordImageGroup:block.wordImageGroup}),updatedAt:new Date().toISOString(),storage:'local'};await eqpLocalAction('put',record);saved.push(record);}for(const record of saved){const position=eqpModels.findIndex(x=>x.id===record.id);if(position<0)eqpModels.push(record);else eqpModels[position]=record;eqpSelected.add(record.id);}eqpDraft=null;eqpCaptureForm();eqpRender();eqpStatus(`${saved.length} equipamento(s) salvo(s) e selecionado(s) neste navegador.`);}catch(error){console.error(error);eqpStatus(`Não foi possível salvar: ${error.message}. A importação continua aberta.`,true);}finally{eqpSaving=false;const current=document.querySelector('#eqp-review .btn-gold');if(current)current.disabled=false;}}
 async function eqpDelete(id){const model=eqpModels.find(x=>x.id===id);if(!model||!confirm(`Excluir o modelo ${model.title} deste navegador?`))return;try{await eqpLocalAction('delete',id);eqpModels=eqpModels.filter(x=>x.id!==id);eqpSelected.delete(id);eqpCaptureForm();eqpRender();eqpStatus('Equipamento excluído deste navegador.');}catch(error){eqpStatus(`Não foi possível excluir: ${error.message}`,true);}}
 
 // The proposal is a disposable working copy. Changes here never update the saved model.
@@ -11037,7 +11038,7 @@ async function eqpSaveStandardRev611(index){
   const button=document.querySelector('#eqpStandardPreviewHost [data-eqp-save]');
   if(button)button.disabled=true;
   try{
-    const record={id:model.id||eqpNewId(),cloudRevision:model.cloudRevision,title:model.title.trim(),source:model.source||'',format:model.format||'DOCX',blocks:model.blocks.map(block=>block.kind==='html'?{kind:'html',html:eqpCleanHtml(block.html)}:{kind:'image',src:block.src,assetPath:block.assetPath,name:block.name||'Imagem técnica',widthMm:block.widthMm,heightMm:block.heightMm}),updatedAt:new Date().toISOString(),storage:'local'};
+    const record={id:model.id||eqpNewId(),cloudRevision:model.cloudRevision,title:model.title.trim(),source:model.source||'',format:model.format||'DOCX',blocks:model.blocks.map(block=>block.kind==='html'?{kind:'html',html:eqpCleanHtml(block.html)}:{kind:'image',src:block.src,assetPath:block.assetPath,name:block.name||'Imagem técnica',widthMm:block.widthMm,heightMm:block.heightMm,wordImageGroup:block.wordImageGroup}),updatedAt:new Date().toISOString(),storage:'local'};
     await eqpLocalAction('put',record);
     const position=eqpModels.findIndex(item=>item.id===record.id);
     if(position<0)eqpModels.push(record);else eqpModels[position]=record;
@@ -17439,7 +17440,7 @@ function eqpCollectStandardTechnicalRev627(index){
     if(node.matches('h2')&&node.textContent.trim().startsWith('2. PROPOSTA TÉCNICA'))continue;
     if(node.hasAttribute('data-eqp-model-title'))continue;
     if(node.matches('figure')&&node.querySelector('img')){
-      for(const image of node.querySelectorAll('img'))blocks.push({kind:'image',src:image.getAttribute('src')||'',name:image.getAttribute('alt')||model.title,widthMm:Number(image.dataset.eqpImageWidthMm)||undefined,heightMm:Number(image.dataset.eqpImageHeightMm)||undefined});
+      for(const image of node.querySelectorAll('img'))blocks.push({kind:'image',src:image.getAttribute('src')||'',name:image.getAttribute('alt')||model.title,widthMm:Number(image.dataset.eqpImageWidthMm)||undefined,heightMm:Number(image.dataset.eqpImageHeightMm)||undefined,wordImageGroup:image.dataset.eqpWordImageGroup||undefined});
       continue;
     }
     let source=node.outerHTML;
@@ -17915,6 +17916,7 @@ function eqpWordBlocksRev631(node,state){
     return `<w:p><w:pPr><w:jc w:val="left"/><w:spacing w:after="0"/></w:pPr>${eqpWordRunRev631(label,node.querySelector('b')||node)}</w:p><w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0"/></w:pPr>${name?eqpWordInlineRev631(name,state):eqpWordRunRev631(node.textContent.replace(label,''),node)}</w:p>`;
   }
   if(node.matches('p,h1,h2,h3,h4,h5,h6'))return eqpWordParagraphRev631(node,state);
+  if(node.matches('figure.eqp-image-stack-rev673'))return [...node.querySelectorAll('img')].map(image=>`<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="20" w:after="20"/></w:pPr>${eqpWordImageRev631(image,state)}</w:p>`).join('');
   if(node.matches('figure'))return `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="140" w:after="140"/></w:pPr>${[...node.querySelectorAll('img')].map(image=>eqpWordImageRev631(image,state)).join('')}${eqpWordRunRev631(node.querySelector('figcaption')?.textContent||'',node)}</w:p>`;
   if(node.matches('ul,ol'))return [...node.children].map((item,index)=>eqpWordParagraphRev631(item,state,{indent:320,prefix:node.matches('ol')?`${index+1}. `:'• '})).join('');
   if(node.matches('.eqp-cover-reference-rev628')){
@@ -18144,7 +18146,7 @@ eqpLocalAction = async function(mode, value) {
       if (block.kind !== 'image') return block;
       const assetPath = await eqpImageAssetRev643(block, value.id);
       block.assetPath = assetPath;
-      return { kind: 'image', assetPath, name: block.name || 'Imagem técnica', widthMm:block.widthMm, heightMm:block.heightMm };
+      return { kind: 'image', assetPath, name: block.name || 'Imagem técnica', widthMm:block.widthMm, heightMm:block.heightMm, wordImageGroup:block.wordImageGroup }; 
     }));
     const revision = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const contentPath = eqpStoragePathRev643(value.id, revision);
@@ -19349,6 +19351,171 @@ eqpStandardOpenProposalRev670=function(){
 const eqpDirectStyleRev671=document.createElement('style');
 eqpDirectStyleRev671.textContent='.eqp-direct-hint-rev671{font-size:12px;color:#bbb;margin-right:auto}.eqp-standard-pages-rev670 [data-eqp-standard-edit-rev671]{cursor:text}.eqp-standard-pages-rev670 [data-eqp-standard-edit-rev671]:hover{outline:1px dashed #c6a641;outline-offset:2px}.eqp-standard-pages-rev670 [contenteditable="true"]{outline:2px solid #c6a641!important;outline-offset:2px;cursor:text}@media(max-width:720px){.eqp-direct-hint-rev671{display:none}}';
 document.head.append(eqpDirectStyleRev671);
+
+
+// Uma linha do Word corresponde a um parágrafo (ou a uma linha de tabela).
+// Âncoras flutuantes no mesmo parágrafo podem ter alturas distintas.
+function eqpWordImageGroupRev672(blip,topNode,nodeIndex,wordNs){
+  let paragraph=blip.parentElement;
+  while(paragraph&&paragraph.localName!=='p')paragraph=paragraph.parentElement;
+  const paragraphs=topNode.localName==='p'?[topNode]:[...topNode.getElementsByTagNameNS(wordNs,'p')];
+  const paragraphIndex=paragraphs.indexOf(paragraph);
+  const lineBreaks=paragraph?[...paragraph.getElementsByTagNameNS(wordNs,'br'),...paragraph.getElementsByTagNameNS(wordNs,'cr')]
+    .filter(br=>Boolean(br.compareDocumentPosition(blip)&Node.DOCUMENT_POSITION_FOLLOWING)).length:0;
+  let row=paragraph;
+  while(row&&row!==topNode&&row.localName!=='tr')row=row.parentElement;
+  const rowIndex=row?.localName==='tr'?[...topNode.getElementsByTagNameNS(wordNs,'tr')].indexOf(row):-1;
+  let drawing=blip.parentElement;
+  while(drawing&&drawing.localName!=='inline'&&drawing.localName!=='anchor')drawing=drawing.parentElement;
+  let vertical='';
+  if(drawing?.localName==='anchor'){
+    const ns='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+    const position=drawing.getElementsByTagNameNS(ns,'positionV')[0];
+    const offset=Number(position?.getElementsByTagNameNS(ns,'posOffset')[0]?.textContent);
+    if(Number.isFinite(offset))vertical=':y'+Math.round(offset/36000/4);
+    else vertical=':anchor'+(position?.textContent||'').trim();
+  }
+  return `${nodeIndex}:${rowIndex>=0?'row'+rowIndex:'p'+paragraphIndex}:line${lineBreaks}${vertical}`;
+}
+
+function eqpImagesOnSameWordLineRev672(first,second){
+  if(!first||!second||first.kind!=='image'||second.kind!=='image')return false;
+  const a=first.wordImageGroup,b=second.wordImageGroup;
+  if(a||b)return Boolean(a&&b&&a===b);
+  // Modelos importados antes desta versão não possuem o parágrafo de origem.
+  // A largura do Word permite evitar que fotos de página inteira sejam reduzidas em par.
+  const widths=[Number(first.widthMm),Number(second.widthMm)];
+  return widths.every(value=>Number.isFinite(value)&&value>0)
+    ?widths[0]+widths[1]+3<=167:true;
+}
+
+eqpTechnicalBlocksRev654=function(model){
+  const blocks=[];
+  for(let index=0;index<model.blocks.length;index++){
+    const block=model.blocks[index];
+    if(block.kind!=='image'){blocks.push(eqpCleanHtml(block.html));continue;}
+    const next=model.blocks[index+1];
+    const group=block.wordImageGroup?` data-eqp-word-image-group="${eqpEsc(block.wordImageGroup)}"`:'';
+    const image=entry=>{
+      const tag=eqpImageTagRev658(entry,model.title);
+      return entry.wordImageGroup?tag.replace(/>$/,` data-eqp-word-image-group="${eqpEsc(entry.wordImageGroup)}">`):tag;
+    };
+    if(eqpImagesOnSameWordLineRev672(block,next)){
+      blocks.push(`<figure class="eqp-image-pair-rev654"${group} style="display:flex;justify-content:center;align-items:center;gap:3mm">${image(block)}${image(next)}</figure>`);
+      index++;
+    }else blocks.push(`<figure${group}>${image(block)}</figure>`);
+  }
+  return blocks;
+};
+
+// As duas rotinas antigas agrupavam figuras seguidas sem conferir o Word.
+// O agrupamento agora ocorre antes da paginação, com o parágrafo original.
+eqpJoinTechnicalFiguresRev655=function(){};
+eqpPairImagesInsideTextRev656=function(){};
+
+eqpStandardNodesRev611=function(model){
+  const result=[];
+  for(let index=0;index<model.blocks.length;index++){
+    const block=model.blocks[index];
+    if(block.kind!=='image'){
+      const source=document.createElement('div');
+      source.innerHTML=eqpCleanHtml(block.html||'');
+      for(const child of [...source.children]){child.dataset.eqpSourceBlock=String(index);result.push(child);}
+      continue;
+    }
+    const figure=document.createElement('figure');
+    const addImage=entry=>{
+      const image=document.createElement('img');
+      image.src=entry.src;
+      image.alt=entry.name||model.title;
+      if(entry.widthMm)image.dataset.eqpImageWidthMm=String(entry.widthMm);
+      if(entry.heightMm)image.dataset.eqpImageHeightMm=String(entry.heightMm);
+      if(entry.wordImageGroup)image.dataset.eqpWordImageGroup=entry.wordImageGroup;
+      figure.append(image);
+    };
+    addImage(block);
+    if(block.wordImageGroup)figure.dataset.eqpWordImageGroup=block.wordImageGroup;
+    const next=model.blocks[index+1];
+    if(eqpImagesOnSameWordLineRev672(block,next)){addImage(next);index++;eqpStyleImageRowRev657(figure);}
+    result.push(figure);
+  }
+  return result;
+};
+
+
+// Fotos consecutivas em linhas diferentes pertencem ao mesmo bloco visual.
+// A altura de cada uma vem do wp:extent do Word; se ultrapassarem a área útil
+// do nosso papel, ambas recebem a mesma redução mínima para caber juntas.
+function eqpStackDimensionsRev673(first,second){
+  const pair=[first,second];
+  const measured=pair.map(block=>{
+    const width=Number(block.widthMm),height=Number(block.heightMm);
+    return Number.isFinite(width)&&width>0&&Number.isFinite(height)&&height>0
+      ?{width,height}:{width:160,height:105};
+  });
+  const horizontal=Math.min(...measured.map(item=>167/item.width),1);
+  const vertical=Math.min(1,220/(measured[0].height*horizontal+measured[1].height*horizontal+2));
+  const scale=horizontal*vertical;
+  return measured.map(item=>({width:item.width*scale,height:item.height*scale}));
+}
+function eqpStackImageTagRev673(block,title,dimensions){
+  const group=block.wordImageGroup?` data-eqp-word-image-group="${eqpEsc(block.wordImageGroup)}"`:'';
+  return `<img src="${eqpEsc(block.src)}" alt="${eqpEsc(block.name||title)}" data-eqp-image-width-mm="${Number(block.widthMm)||dimensions.width}" data-eqp-image-height-mm="${Number(block.heightMm)||dimensions.height}"${group} style="display:block;width:${dimensions.width.toFixed(2)}mm;height:${dimensions.height.toFixed(2)}mm;max-width:100%;max-height:none;object-fit:contain;margin:0 auto">`;
+}
+function eqpStackFigureRev673(first,second,title){
+  const sizes=eqpStackDimensionsRev673(first,second);
+  return `<figure class="eqp-image-stack-rev673" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;margin:1mm 0;break-inside:avoid">${eqpStackImageTagRev673(first,title,sizes[0])}${eqpStackImageTagRev673(second,title,sizes[1])}</figure>`;
+}
+
+const eqpImageBlocksBeforeStackRev673=eqpTechnicalBlocksRev654;
+eqpTechnicalBlocksRev654=function(model){
+  const rewritten={...model,blocks:[]};
+  const placeholders=[];
+  for(let index=0;index<model.blocks.length;index++){
+    const first=model.blocks[index],second=model.blocks[index+1];
+    if(first?.kind==='image'&&second?.kind==='image'&&!eqpImagesOnSameWordLineRev672(first,second)){
+      const marker=`__EQP_STACK_REV673_${placeholders.length}__`;
+      placeholders.push(eqpStackFigureRev673(first,second,model.title));
+      rewritten.blocks.push({kind:'html',html:marker});
+      index++;
+    }else rewritten.blocks.push(first);
+  }
+  return eqpImageBlocksBeforeStackRev673(rewritten).map(block=>
+    block.replace(/__EQP_STACK_REV673_(\d+)__/g,(_,index)=>placeholders[Number(index)]||''));
+};
+
+const eqpStyleImageRowBeforeStackRev673=eqpStyleImageRowRev657;
+eqpStyleImageRowRev657=function(figure){
+  if(figure.classList.contains('eqp-image-stack-rev673'))return;
+  return eqpStyleImageRowBeforeStackRev673(figure);
+};
+
+const eqpStandardNodesBeforeStackRev673=eqpStandardNodesRev611;
+eqpStandardNodesRev611=function(model){
+  const nodes=eqpStandardNodesBeforeStackRev673(model);
+  const output=[];
+  for(let index=0;index<nodes.length;index++){
+    const first=nodes[index],second=nodes[index+1];
+    if(first?.matches('figure')&&second?.matches('figure')&&
+       first.querySelectorAll('img').length===1&&second.querySelectorAll('img').length===1){
+      const firstImage=first.querySelector('img'),secondImage=second.querySelector('img');
+      const a={kind:'image',widthMm:Number(firstImage.dataset.eqpImageWidthMm),heightMm:Number(firstImage.dataset.eqpImageHeightMm),wordImageGroup:firstImage.dataset.eqpWordImageGroup};
+      const b={kind:'image',widthMm:Number(secondImage.dataset.eqpImageWidthMm),heightMm:Number(secondImage.dataset.eqpImageHeightMm),wordImageGroup:secondImage.dataset.eqpWordImageGroup};
+      if(!eqpImagesOnSameWordLineRev672(a,b)){
+        const dimensions=eqpStackDimensionsRev673(a,b);
+        first.classList.add('eqp-image-stack-rev673');
+        first.style.cssText='display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;margin:1mm 0;break-inside:avoid';
+        [firstImage,secondImage].forEach((image,position)=>{
+          image.style.cssText=`display:block;width:${dimensions[position].width.toFixed(2)}mm;height:${dimensions[position].height.toFixed(2)}mm;max-width:100%;max-height:none;object-fit:contain;margin:0 auto`;
+          first.append(image);
+        });
+        output.push(first);index++;continue;
+      }
+    }
+    output.push(first);
+  }
+  return output;
+};
 
 </script>
 </body>
